@@ -1,0 +1,31 @@
+version: "3.9"
+
+services:
+  database:
+    image: postgres:15
+    environment:
+      POSTGRES_USER: iris_user
+      POSTGRES_PASSWORD: iris_password
+      POSTGRES_DB: iris_db
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    restart: always
+
+  app:
+    build:
+      context: ./app
+    environment:
+      DB_HOST: database
+      DB_PORT: "5432"
+      DB_USER: iris_user
+      DB_PASSWORD: iris_password
+      DB_NAME: iris_db
+      SESSION_SECRET: dev-secret-change-me
+    ports:
+      - "8000:8000"
+    depends_on:
+      - database
+    restart: always
+
+volumes:
+  postgres_data:
