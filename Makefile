@@ -8,7 +8,7 @@ build:
 run: up
 
 up:
-	$(DOCKER_COMPOSE) up --build
+	$(DOCKER_COMPOSE) up -d
 
 stop:
 	$(DOCKER_COMPOSE) down

@@ -51,7 +51,7 @@ iris-fastapi-docker/
 
 ### 1) `app/Dockerfile`
 Dockerfile mendefinisikan cara build image aplikasi:
-- Base image: `python:3.9-slim`.
+- Base image: `python:3.11-slim`.
 - `WORKDIR /app` agar semua perintah berjalan di folder aplikasi.
 - `COPY requirements.txt` lalu `pip install` untuk memanfaatkan layer caching.
 - `COPY . .` menyalin source code, templates, static, dan model.
