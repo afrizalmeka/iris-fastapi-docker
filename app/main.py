@@ -315,9 +315,9 @@ def login_page(request: Request):
         return redirect_to("/prediksi")
     flash = pop_flash(request)
     return templates.TemplateResponse(
+        request,
         "login.html",
         {
-            "request": request,
             "title": "Login",
             "user": None,
             "flash": flash,
@@ -342,9 +342,9 @@ def register_page(request: Request):
         return redirect_to("/prediksi")
     flash = pop_flash(request)
     return templates.TemplateResponse(
+        request,
         "register.html",
         {
-            "request": request,
             "title": "Buat Akun",
             "user": None,
             "flash": flash,
@@ -395,9 +395,9 @@ def predict_page(request: Request):
     flash = pop_flash(request)
     history = load_history(user["id"])
     return templates.TemplateResponse(
+        request,
         "predict.html",
         {
-            "request": request,
             "title": "Prediksi",
             "user": user,
             "flash": flash,
@@ -437,9 +437,9 @@ def predict_action(
         result = {"prediction_id": pred_id, "label": label}
     history = load_history(user["id"])
     return templates.TemplateResponse(
+        request,
         "predict.html",
         {
-            "request": request,
             "title": "Prediksi",
             "user": user,
             "flash": {"message": error, "category": "error"} if error else None,
@@ -461,9 +461,9 @@ def users_page(request: Request):
     user_view["updated_at"] = format_wib(user_view.get("updated_at"))
     history = load_history(user["id"])
     return templates.TemplateResponse(
+        request,
         "users.html",
         {
-            "request": request,
             "title": "Manajemen User",
             "user": user_view,
             "flash": flash,
