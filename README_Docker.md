@@ -31,6 +31,8 @@ iris-fastapi-docker/
 ├── docker-compose.yaml
 ├── README.md
 ├── README_Docker.md
+├── api.md
+├── sql-integration.md
 ├── app/
 │   ├── Dockerfile
 │   ├── main.py
@@ -97,10 +99,10 @@ Best practice: simpan nilai-nilai sensitif di `.env` dan referensikan dari `dock
 
 ## Cara Menjalankan
 
-Build dan start semua service:
+Build dan start semua service (background):
 
 ```bash
-docker compose up --build
+docker compose up --build -d
 ```
 
 Lihat log container:

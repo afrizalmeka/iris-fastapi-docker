@@ -82,7 +82,7 @@ Form Data:
 Flow:
 - Validasi input harus angka.
 - Jalankan model prediksi.
-- Simpan hasil ke SQLite.
+- Simpan hasil ke PostgreSQL.
 - Tampilkan hasil + riwayat.
 
 ### 9) `GET /users`
@@ -139,7 +139,7 @@ Response JSON:
 ```
 
 Catatan:
-- Endpoint ini tidak menyimpan riwayat ke SQLite (hanya untuk UI form `/prediksi`).
+- Endpoint ini tidak menyimpan riwayat ke PostgreSQL (hanya untuk UI form `/prediksi`).
 - Jika ingin simpan riwayat via API JSON, perlu endpoint baru.
 
 ## Session & Arah Akses
