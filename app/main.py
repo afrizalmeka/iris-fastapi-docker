@@ -526,10 +526,10 @@ def users_update_username(request: Request, username: str = Form(...)):
 
 @app.post("/predict")
 def predict_data(
-    sepal_length: float = Body(..., description="Sepal length (cm)", example=5.1),
-    sepal_width: float = Body(..., description="Sepal width (cm)", example=3.5),
-    petal_length: float = Body(..., description="Petal length (cm)", example=1.4),
-    petal_width: float = Body(..., description="Petal width (cm)", example=0.2),
+    sepal_length: float = Body(..., description="Sepal length (cm)", examples=[5.1]),
+    sepal_width: float = Body(..., description="Sepal width (cm)", examples=[3.5]),
+    petal_length: float = Body(..., description="Petal length (cm)", examples=[1.4]),
+    petal_width: float = Body(..., description="Petal width (cm)", examples=[0.2]),
 ):
     pred_id, label = run_prediction(sepal_length, sepal_width, petal_length, petal_width)
     return {

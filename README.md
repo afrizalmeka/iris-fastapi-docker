@@ -136,9 +136,15 @@ docker compose down -v
 
 ## Model ML
 Model disimpan di `app/model.pkl`. Jika retrain model:
-1) Jalankan `train_model.py` (butuh Python lokal).
-2) Salin hasil `model.pkl` ke `app/model.pkl`.
-3) Build ulang image: `docker compose up --build`.
+1) Buat virtual environment lokal dan install dependency yang sama dengan `app` agar versi scikit-learn konsisten antara training dan serving:
+```bash
+python3 -m venv .venv
+source .venv/bin/activate   # Windows: .venv\Scripts\activate
+pip install -r app/requirements.txt
+```
+2) Jalankan `python train_model.py` (menghasilkan `model.pkl` di root project).
+3) Salin hasil `model.pkl` ke `app/model.pkl`.
+4) Build ulang image: `docker compose up --build`.
 
 ## Best Practice Dasar
 - Ganti credential default sebelum deploy ke production.
