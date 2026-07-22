@@ -35,6 +35,7 @@ iris-fastapi-docker/
 ├── sql-integration.md
 ├── app/
 │   ├── Dockerfile
+│   ├── .dockerignore
 │   ├── main.py
 │   ├── requirements.txt
 │   ├── model.pkl
@@ -56,7 +57,7 @@ Dockerfile mendefinisikan cara build image aplikasi:
 - Base image: `python:3.11-slim`.
 - `WORKDIR /app` agar semua perintah berjalan di folder aplikasi.
 - `COPY requirements.txt` lalu `pip install` untuk memanfaatkan layer caching.
-- `COPY . .` menyalin source code, templates, static, dan model.
+- `COPY . .` menyalin source code, templates, static, dan model (file yang cocok dengan `.dockerignore` dikecualikan, mis. `__pycache__`, `.venv`, `.DS_Store`).
 - `CMD` menjalankan uvicorn di `0.0.0.0:8000`.
 
 Implikasi:
@@ -71,11 +72,12 @@ File ini mengorkestrasi 2 service:
 Hal penting yang sudah dikonfigurasi:
 - Environment Postgres (`POSTGRES_USER`, `POSTGRES_PASSWORD`, `POSTGRES_DB`).
 - Volume `postgres_data` untuk menyimpan data database secara persisten.
-- `depends_on` agar `app` dibuat setelah `database`.
+- `healthcheck` pada service `database` (`pg_isready`) agar Compose tahu kapan Postgres benar-benar siap menerima koneksi, bukan sekadar container-nya sudah start.
+- `depends_on: database: condition: service_healthy` pada service `app`, sehingga `app` baru dijalankan setelah `database` lolos healthcheck.
 - `restart: always` untuk ketahanan dasar saat container crash atau host restart.
 
 ### 3) `app/requirements.txt`
-Berisi dependency aplikasi. Pastikan `psycopg2-binary` ada untuk koneksi ke PostgreSQL.
+Berisi dependency aplikasi dengan versi yang **dikunci** (`==`), bukan tanpa versi. Ini penting agar build tetap konsisten dari waktu ke waktu — dependency tanpa pin pernah menyebabkan build tiba-tiba gagal karena rilis baru yang breaking (mis. perubahan signature `TemplateResponse` di Starlette). Pastikan `psycopg2-binary` ada untuk koneksi ke PostgreSQL.
 
 ### 4) `app/main.py`
 Bagian penting terkait Docker/Postgres:
@@ -125,13 +127,13 @@ docker compose down -v
 
 ## Alur Startup Aplikasi
 1) `docker compose up` membuat network dan volume.
-2) `database` menjalankan Postgres dan membuat database `iris_db`.
-3) `app` menjalankan FastAPI.
-4) Saat startup, `app` menjalankan `init_db()` untuk membuat tabel jika belum ada.
+2) `database` menjalankan Postgres dan membuat database `iris_db`, lalu Compose menunggu healthcheck (`pg_isready`) lolos.
+3) Setelah `database` sehat, `app` baru dijalankan.
+4) `app` menjalankan FastAPI. Saat startup, `init_db()` membuat tabel jika belum ada.
 5) Admin default dibuat jika belum ada.
 6) UI dan API siap diakses.
 
-Catatan: `depends_on` tidak menunggu database siap menerima koneksi. Untuk produksi, disarankan menambahkan retry/backoff atau healthcheck agar lebih stabil.
+Catatan: healthcheck mengurangi kemungkinan race condition saat startup, tapi bukan jaminan mutlak (mis. Postgres bisa restart sesaat setelah healthy). Untuk beban produksi, tetap disarankan menambahkan retry/backoff pada koneksi DB di sisi aplikasi.
 
 ## Data Persistence dan Backup
 Postgres menyimpan data di named volume `postgres_data`. Volume ini tidak terhapus saat container dihapus biasa.
@@ -151,16 +153,19 @@ docker compose exec -T database psql -U iris_user iris_db < backup.sql
 ## Best Practice (Rekomendasi)
 - Ganti semua default credentials (`DB_USER`, `DB_PASSWORD`, `SESSION_SECRET`).
 - Gunakan file `.env` untuk konfigurasi dan jangan commit file berisi secret.
-- Tambahkan `healthcheck` pada database dan wait-for-it di app agar startup lebih robust.
 - Untuk produksi, gunakan server process manager (mis. gunicorn + uvicorn workers).
 - Batasi resource container (`cpus`, `mem_limit`) sesuai kebutuhan.
-- Lakukan pinning versi dependency Python agar build lebih konsisten.
 - Simpan backup berkala untuk data Postgres.
 - Gunakan reverse proxy (Nginx/Traefik) jika butuh TLS dan routing.
 
+Sudah diterapkan di repo ini (bukan lagi sekadar rekomendasi):
+- `healthcheck` pada `database` + `depends_on: condition: service_healthy` agar startup lebih robust.
+- Pinning versi seluruh dependency Python di `app/requirements.txt` agar build konsisten dari waktu ke waktu.
+- `.dockerignore` agar file yang tidak relevan (`__pycache__`, `.venv`, dll) tidak ikut masuk ke image.
+
 ## Troubleshooting
 - Port 8000 sudah dipakai: ubah mapping di `docker-compose.yaml` (mis. `8001:8000`).
-- App gagal connect ke DB di awal: coba restart `app`, atau tambahkan retry/backoff.
+- App gagal connect ke DB di awal: cek `docker compose logs database` — Compose sudah menunggu healthcheck, tapi jika masih gagal coba `docker compose restart app`.
 - Data tidak tersimpan: pastikan volume `postgres_data` tidak terhapus.
 - Perubahan code tidak muncul: pastikan image dibuild ulang (`docker compose up --build`).
 
@@ -178,7 +183,7 @@ A: Gunakan Docker Desktop (Windows/macOS) atau Docker Engine + Compose (Linux), 
 A: PostgreSQL lebih cocok untuk multi-user, concurrency, dan skalabilitas; SQLite bagus untuk lokal tapi kurang ideal untuk deployment.
 
 **Q: Kenapa `app` kadang gagal connect ke DB saat start?**
-A: `depends_on` tidak menunggu DB siap menerima koneksi. Solusi: tambahkan healthcheck + wait/retry di app.
+A: Sudah ditangani lewat `healthcheck` pada service `database` (`pg_isready`) dan `depends_on: condition: service_healthy` pada `app`, jadi `app` baru start setelah Postgres benar-benar siap menerima koneksi.
 
 **Q: Bagaimana melihat log aplikasi atau database?**
 A: Jalankan `docker compose logs -f app` atau `docker compose logs -f database`.
@@ -192,8 +197,8 @@ A: Jalankan `docker compose down -v` untuk menghapus volume dan data.
 **Q: Bagaimana akses Postgres dari host/local tools?**
 A: Tambahkan port mapping di service database, mis. `ports: ["5432:5432"]`, lalu konek ke `localhost:5432`.
 
-**Q: Kenapa `depends_on` tidak cukup untuk urutan startup?**
-A: Compose hanya memastikan urutan start, bukan readiness. Tambahkan `healthcheck` dan condition berbasis health.
+**Q: Kenapa `depends_on` biasa tidak cukup untuk urutan startup?**
+A: Secara default Compose hanya memastikan urutan *start*, bukan *readiness*. Di repo ini sudah diatasi dengan `healthcheck` pada `database` dan `depends_on: condition: service_healthy` pada `app`.
 
 **Q: Bagaimana update model ML?**
 A: Ganti `app/model.pkl`, lalu rebuild image: `docker compose up --build`.
